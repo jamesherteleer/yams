@@ -1,0 +1,11 @@
+YAMS — web app hors ligne pour iPhone
+
+Fichiers à mettre en ligne (tous ensemble, dans le même dossier) :
+  index.html, sw.js, manifest.webmanifest, icon-180.png, icon-192.png, icon-512.png
+
+Le fichier yams-historique-numbers.json n'est PAS à mettre en ligne :
+c'est ton historique, à importer depuis l'app (Stats → icône ⬆ → Restaurer).
+
+Mise à jour de l'app : remplace les fichiers en ligne, puis ouvre l'app avec du réseau
+(elle se met à jour toute seule ; si besoin, ferme-la et rouvre-la).
+Tes parties restent sur le téléphone : une mise à jour ne les efface pas.
