@@ -33,7 +33,7 @@ button:disabled{opacity:.3;cursor:default}
 svg{display:block}
 
 /* ===== écran de partie ===== */
-.game{height:100dvh;display:flex;flex-direction:column;padding:calc(var(--st) + 4px) 8px calc(var(--sb) + 8px)}
+.game{height:100dvh;display:flex;flex-direction:column;padding:calc(var(--st) + 24px) 8px calc(var(--sb) + 8px)}
 .top{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 2px 0 6px;gap:8px}
 .top .t1{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .t2{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -97,7 +97,7 @@ svg{display:block}
 .field{height:48px;border-radius:12px;background:var(--card2);border:0;padding:0 14px;font-size:17px;width:100%;-webkit-user-select:text;user-select:text;outline:none}
 
 /* ===== stats ===== */
-.page{height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--st) + 4px) 16px calc(var(--sb) + 40px);display:flex;flex-direction:column;gap:14px}
+.page{height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--st) + 24px) 16px calc(var(--sb) + 40px);display:flex;flex-direction:column;gap:14px}
 .phead{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between}
 .back{height:36px;padding:0 12px 0 6px;border-radius:18px;background:var(--card);display:flex;align-items:center;gap:2px;font-size:14px;font-weight:600}
 .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--card);border-radius:12px;padding:4px;flex:none}
@@ -748,8 +748,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     const curName = st.streak.cur === 'A' ? nameA() : st.streak.cur === 'B' ? nameB() : 'Égalité';
     h += '<div class="tiles"><div class="tile"><span class="l">Série en cours</span><span class="v">' + curName + ' × ' + st.streak.len + '</span><span class="s">' + (st.streak.cur === '=' ? 'égalités d’affilée' : 'victoires d’affilée') + '</span></div>' +
       '<div class="tile"><span class="l">Plus longue série</span><span class="v">' + st.streak.best.A + ' · ' + st.streak.best.B + '</span><span class="s">' + nameA() + ' · ' + nameB() + '</span></div></div>';
-    h += '<section class="card"><h3>' + st.form.length + ' dernières parties</h3><div class="form">' + st.form.map(x => '<span style="background:' + (x === 'A' ? player(A()).color : x === 'B' ? player(B()).color : 'var(--axis)') + '">' + (x === 'A' ? nameA()[0] : x === 'B' ? nameB()[0] : '=') + '</span>').join('') +
-      '</div><div style="display:flex;justify-content:space-between" class="sub"><span>← plus ancienne</span><span>dernière →</span></div></section>';
+    h += '<section class="card"><h3>' + st.form.length + ' dernières parties</h3><div class="form">' + [...st.form].reverse().map(x => '<span style="background:' + (x === 'A' ? player(A()).color : x === 'B' ? player(B()).color : 'var(--axis)') + '">' + (x === 'A' ? nameA()[0] : x === 'B' ? nameB()[0] : '=') + '</span>').join('') +
+      '</div></section>';
     // tranches de 100
     const bl = st.blocks, bi = UI.blockI == null || UI.blockI >= bl.length ? bl.length - 1 : UI.blockI, b = bl[bi];
     const step = 362 / bl.length, bw = Math.min(26, step - 6);
