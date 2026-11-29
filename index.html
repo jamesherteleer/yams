@@ -201,6 +201,11 @@ button.tile{text-align:left;width:100%;color:var(--text)}
 .gname svg{flex:none}
 .g4 .gname{font-size:14px;gap:2px}
 .g4 .gc{font-size:16px}
+.opt.goal{background:var(--primary);color:var(--primaryText)}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.fx-c{position:absolute}
+.fx-e{position:absolute;bottom:-40px;line-height:1}
+.fx-t{position:absolute;left:50%;top:42%;font-size:64px;font-weight:900;letter-spacing:-1px;white-space:nowrap;text-shadow:0 2px 0 #fff,0 0 24px rgba(0,0,0,.35);-webkit-text-stroke:2px #fff}
 
 </style>
 </head>
@@ -212,7 +217,7 @@ button.tile{text-align:left;width:100%;color:var(--text)}
 const Core = (() => {
   const DEFAULT_RULES = { bonus: '30@60', mini: true, dice: true, rolls: 3, order: 'libre' };
   const FIX = { brelan: 10, dp: 10, mini: 10, petite: 25, grande: 40, full: 30, carre: 40, yams: 50 };
-  const LABEL = { '1': '1', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', plus: 'Plus', moins: 'Moins',
+  const LABEL = { '1': '1', '2': '2', '3': '3', '4': '4', '5': '5', '6': '6', plus: 'Max', moins: 'Min',
     brelan: 'Brelan', dp: 'Double paire', mini: 'Mini suite', petite: 'Petite suite', grande: 'Grande suite',
     full: 'Full', carre: 'Carré', yams: 'Yams !' };
   const SUITE_LEN = { mini: 3, petite: 4, grande: 5 };
@@ -528,7 +533,46 @@ if (typeof module !== 'undefined') module.exports = Core;
     (UI.undo[g.id] || (UI.undo[g.id] = [])).push({ pid, k, prev: e[k] });
     if (val === null) delete e[k]; else e[k] = val;
     refreshStatus(g); UI.sel = null; UI.tmp = [null, null]; save(); render();
+    if (val && val.v) celebrate(k, val.v, pid);
   }
+
+  /* ---------- animations ---------- */
+  const fxLayer = (() => { const d = document.createElement('div'); d.className = 'fx'; document.body.appendChild(d); return d; })();
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function fxEl(cls, html, css) { const el = document.createElement('div'); el.className = cls; if (html) el.textContent = html; Object.assign(el.style, css || {}); fxLayer.appendChild(el); return el; }
+  function confetti() {
+    const cols = ['#3D7AB8', '#C93D72', '#23784A', '#F0B95A', '#6B4FB8', '#0F7C86', '#F08A8A', '#FFFFFF'];
+    for (let i = 0; i < 140; i++) {
+      const w = rnd(6, 11), el = fxEl('fx-c', '', { left: rnd(0, 100) + 'vw', top: '-20px', width: w + 'px', height: w * rnd(.4, 1.6) + 'px', background: cols[i % cols.length], borderRadius: Math.random() < .3 ? '50%' : '2px' });
+      const dx = rnd(-80, 80), rot = rnd(360, 1080), dur = rnd(1800, 3200);
+      el.animate([{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(' + dx + 'px,' + (innerHeight + 60) + 'px) rotate(' + rot + 'deg)', opacity: .9 }],
+        { duration: dur, delay: rnd(0, 400), easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' }).onfinish = () => el.remove();
+    }
+  }
+  function bigText(txt, color) {
+    const el = fxEl('fx-t', txt, { color: color });
+    el.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(-12deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.15) rotate(4deg)', opacity: 1, offset: .25 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', opacity: 1, offset: .45 }, { transform: 'translate(-50%,-50%) scale(1.05) rotate(2deg)', opacity: 1, offset: .75 },
+      { transform: 'translate(-50%,-60%) scale(1.4)', opacity: 0 }], { duration: 2200, easing: 'ease-out', fill: 'forwards' }).onfinish = () => el.remove();
+  }
+  function emojiRise(ch, n) {
+    for (let i = 0; i < n; i++) {
+      const s = rnd(30, 56), el = fxEl('fx-e', ch, { left: rnd(5, 90) + 'vw', fontSize: s + 'px' });
+      const dx = rnd(-40, 40), dur = rnd(1600, 2600);
+      el.animate([{ transform: 'translate(0,0) scale(.6) rotate(0deg)', opacity: 0 }, { transform: 'translate(' + dx / 2 + 'px,-30vh) scale(1.1) rotate(' + rnd(-20, 20) + 'deg)', opacity: 1, offset: .3 },
+        { transform: 'translate(' + dx + 'px,-75vh) scale(1) rotate(' + rnd(-30, 30) + 'deg)', opacity: 0 }], { duration: dur, delay: rnd(0, 500), easing: 'ease-out', fill: 'forwards' }).onfinish = () => el.remove();
+    }
+  }
+  function celebrate(k, v, pid) {
+    if (calm()) return;
+    const pair = v.length > 1 && ((v[0] === 1 && v[1] === 2) || (v[0] === 2 && v[1] === 1));
+    if (k === 'full' && v[0] === 6 && v[1] === 5) confetti();
+    else if (k === 'yams') bigText('YAAAMS !!!', acc(pid));
+    else if (k === 'petite' && v[0] === 1) emojiRise('👍', 16);
+    else if (((k === 'full' || k === 'dp') && pair) || (k === 'moins' && v[0] > 15) || (k === 'plus' && v[0] < 17)) emojiRise('😂', 16);
+  }
+  UI.celebrate = celebrate;
   function undo() {
     const g = cur(); const st = g && UI.undo[g.id]; if (!st || !st.length) { toast('Rien à annuler'); return; }
     const u = st.pop(), e = g.entries[u.pid];
@@ -553,7 +597,8 @@ if (typeof module !== 'undefined') module.exports = Core;
     const s = seriesOf(g);
     if (!s) {
       const t = g.players.map(p => C.playerScore(g, p).total).sort((a, b) => b - a);
-      return (g.players.length >= 2 && t[1] > 0 && t[0] > 1.5 * t[1]) ? 'vengeance' : 'revanche';
+      // vengeance : victoire écrasante (> 150 % du 2e) ou partie serrée (9 points d'écart ou moins)
+      return (g.players.length >= 2 && ((t[1] > 0 && t[0] > 1.5 * t[1]) || t[0] - t[1] <= 9)) ? 'vengeance' : 'revanche';
     }
     const info = C.seriesInfo(S, s);
     if (!info.done && s.games.length === 2 && s.games[1] === g.id) return 'belle';
@@ -728,10 +773,11 @@ if (typeof module !== 'undefined') module.exports = Core;
       else if (k === 'plus' || k === 'moins') { hint = 'Somme des dés'; cols = 5; sm = true; }
       else if (C.SUITE_LEN[k]) { hint = 'Suite qui commence par…'; cols = o.length; }
       else hint = 'Face des dés';
-      body = '<div class="opts" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + o.map(x => {
+      body = '<div class="opts" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + o.map((x, idx) => {
+        const goal = (k.length === 1 && idx === 2) || (k === 'moins' && x.v[0] <= 10) || (k === 'plus' && x.v[0] >= 25);
         let sub = x.sub || '';
         if (!sub && !(k === 'plus' || k === 'moins') && k.length > 1) sub = C.pts(k, { v: x.v }, r) + ' pts';
-        return '<button class="opt' + (sm ? ' sm' : '') + '" data-a="pick" data-v="' + x.v.join(',') + '"><b>' + x.label + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</button>';
+        return '<button class="opt' + (sm ? ' sm' : '') + (goal ? ' goal' : '') + '" data-a="pick" data-v="' + x.v.join(',') + '"><b>' + x.label + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</button>';
       }).join('') + '</div>';
     }
     return '<div class="panel" role="dialog"><div class="ph-row"><div class="ptitle"><span class="who" style="color:' + acc(pid) + '">' + esc(player(pid).name) + '</span><span class="what">' + C.LABEL[k] + '</span><span class="how">' + hint + '</span></div><button class="pill" data-a="close">Fermer</button></div>' +
