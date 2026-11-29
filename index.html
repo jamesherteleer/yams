@@ -1052,9 +1052,6 @@ if (typeof module !== 'undefined') module.exports = Core;
     let h = '<div class="nav7">' + btn(100) + btn(10) + btn(1) + '<label><small>PARTIE N°</small><input id="partIn" inputmode="numeric" pattern="[0-9]*" value="' + esc(txt) + '" aria-label="Numéro de partie"></label>' + btn(-1) + btn(-10) + btn(-100) + '</div>';
     const r = g.rules;
     const chip = (l, sp) => '<span class="' + (sp ? 'sp' : '') + '">' + l + '</span>';
-    h += '<div class="rchips">' + chip(r.bonus === '35@63' ? 'Bonus 35 dès 63' : 'Bonus 30 dès 60', r.bonus !== '30@60') + chip(r.mini ? 'Mini suite' : 'Sans mini suite', !r.mini) +
-      chip(r.dice ? 'Dés comptés' : 'Dés non comptés', !r.dice) + chip(r.rolls === 1 ? '1 lancer' : '3 lancers', r.rolls !== 3) +
-      chip(r.order === 'libre' ? 'Ordre libre' : r.order === 'haut-bas' ? 'Ordre haut → bas' : 'Ordre bas → haut', r.order !== 'libre') + '</div>';
     let res, rcl = '';
     if (g.status !== 'finished') { const sc = g.players.map(p => C.playerScore(g, p).filled); res = 'Interrompue · coup ' + (Math.min(...sc) + 1) + ' / ' + C.lines(r).length; rcl = 'color:var(--warn)'; }
     else { const w = C.winner(g); const t = g.players.map(p => C.playerScore(g, p).total).sort((a, b) => b - a); res = w ? esc(player(w).name) + ' gagne · +' + (t[0] - (t[1] || 0)) : 'Égalité'; }
@@ -1062,6 +1059,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     h += '<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;gap:8px"><span style="color:var(--muted)">' + src + '</span><span style="font-weight:700;' + rcl + '">' + res + '</span></div>';
     h += gridHTML(g, { readonly: true });
     if (g.status !== 'finished') h += '<button class="resume" data-a="resume" data-id="' + g.id + '">' + I.play + 'Reprendre la partie</button>';
+    h += '<div class="rchips">' + chip(r.bonus === '35@63' ? 'Bonus 35 dès 63' : 'Bonus 30 dès 60', r.bonus !== '30@60') + chip(r.mini ? 'Mini suite' : 'Sans mini suite', !r.mini) +
+      chip(r.dice ? 'Dés comptés' : 'Dés non comptés', !r.dice) + chip(r.rolls === 1 ? '1 lancer' : '3 lancers', r.rolls !== 3) +
+      chip(r.order === 'libre' ? 'Ordre libre' : r.order === 'haut-bas' ? 'Ordre haut → bas' : 'Ordre bas → haut', r.order !== 'libre') + '</div>';
     return h;
   }
 
