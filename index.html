@@ -206,6 +206,9 @@ button.tile{text-align:left;width:100%;color:var(--text)}
 .fx-c{position:absolute}
 .fx-e{position:absolute;bottom:-40px;line-height:1}
 .fx-t{position:absolute;left:50%;top:42%;font-size:64px;font-weight:900;letter-spacing:-1px;white-space:nowrap;text-shadow:0 2px 0 #fff,0 0 24px rgba(0,0,0,.35);-webkit-text-stroke:2px #fff}
+.gv{gap:5px;align-items:baseline;padding-top:2px}
+.gv b{font-weight:800;align-self:center}
+.gv small{font-size:12px;font-weight:600;align-self:center}
 
 </style>
 </head>
@@ -650,7 +653,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     const u = ro ? '30px' : 'minmax(0,1fr)';
     push('head', ro ? '36px' : '40px'); push('sp1', '6px');
     ['1', '2', '3', '4', '5', '6'].forEach(k => push(k, u));
-    push('sub', ro ? '26px' : 'minmax(0,.8fr)'); push('bonus', ro ? '26px' : 'minmax(0,.8fr)');
+    push('sub', ro ? '30px' : 'minmax(0,1fr)');
     push('pm', u); push('sp2', '6px');
     figs.forEach(k => push(k, u));
     push('sp3', '8px'); push('tot', ro ? '40px' : 'minmax(0,1.5fr)'); push('bar', '28px');
@@ -670,7 +673,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     // libellés
     const lab = (key, txt, cls) => { h += '<div class="glab' + (cls ? ' ' + cls : '') + '" style="' + place(at[key], at[key], 1, 1) + '">' + txt + '</div>'; };
     ['1', '2', '3', '4', '5', '6'].forEach(k => lab(k, k));
-    lab('sub', 'Total'); lab('bonus', 'Bonus'); lab('pm', 'Max / Min');
+    lab('sub', 'Total'); lab('pm', 'Max / Min');
     figs.forEach(k => lab(k, C.LABEL[k]));
     // en-têtes joueurs
     P.forEach((p, i) => {
@@ -693,10 +696,9 @@ if (typeof module !== 'undefined') module.exports = Core;
     P.forEach((p, i) => {
       const s = scores[p];
       ['1', '2', '3', '4', '5', '6'].forEach((k, j) => cell(p, i, k, at[k], j === 0 ? 'first' : j === 5 ? 'last' : 'mid'));
-      h += '<div class="gv" style="' + place(at.sub, at.sub, col0 + i, col0 + i) + '">' + s.sub + '</div>';
       let bt = '', bc = '';
       if (s.bonus > 0) { bt = '+' + s.bonus; bc = 'c-good'; } else if (s.upFilled > 0) { bt = sign(s.sub - s.thr); bc = 'c-muted'; }
-      h += '<div class="gv ' + bc + '" style="' + place(at.bonus, at.bonus, col0 + i, col0 + i) + '">' + bt + '</div>';
+      h += '<div class="gv" style="' + place(at.sub, at.sub, col0 + i, col0 + i) + '"><b>' + s.sub + '</b>' + (bt ? '<small class="' + bc + '">(' + bt + ')</small>' : '') + '</div>';
       cell(p, i, 'plus', at.pm, null, true, 1); cell(p, i, 'moins', at.pm, null, true, 2);
       figs.forEach((k, j) => cell(p, i, k, at[k], j === 0 ? 'first' : j === figs.length - 1 ? 'last' : 'mid'));
       // total
