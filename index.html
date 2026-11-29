@@ -173,6 +173,35 @@ button.rec{width:100%;text-align:left}
 button.tile{text-align:left;width:100%;color:var(--text)}
 .tilebtn{display:flex;flex-direction:column;gap:2px;text-align:left;color:var(--text)}
 
+/* ===== grille v2 (cartes) ===== */
+.gscroll{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;margin:4px -8px 0;padding:0 8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.gscroll::-webkit-scrollbar{display:none}
+.gscroll.ro{flex:none;overflow-y:visible;margin:0;padding:0}
+.g2{display:grid;column-gap:6px;height:100%;width:100%;position:relative}
+.gscroll.ro .g2{height:auto}
+.gcard{background:var(--card);border-radius:16px;z-index:0}
+.gadd{background:var(--card2);border-radius:14px;color:var(--muted2);display:flex;align-items:flex-start;justify-content:center;padding-top:10px;z-index:1}
+.glab{position:sticky;left:0;z-index:3;background:var(--bg);box-shadow:6px 0 0 var(--bg);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-size:13px;color:var(--muted2);white-space:nowrap;min-height:0;overflow:hidden}
+.gname{z-index:1;display:flex;align-items:center;justify-content:center;gap:4px;font-size:16px;font-weight:700;min-width:0;overflow:hidden;white-space:nowrap}
+.gc{z-index:1;position:relative;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:var(--text);min-height:0;width:100%;height:100%;background:transparent}
+.gc.sep::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:1px;background:var(--line)}
+.gc.pill{background:var(--card);margin:3px 0}
+.gc.x{background:var(--strikeBg);color:var(--strike)}
+.gc.dot{color:#8E8E93}
+.gc.sel{box-shadow:inset 0 0 0 2px var(--acc);background:var(--sel)}
+.gc.lock{opacity:.35}
+.gc.next{box-shadow:inset 0 0 0 1.5px var(--axis)}
+.gc.next.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.gv{z-index:1;display:flex;align-items:center;justify-content:center;font-size:17px;min-height:0}
+.gtot{z-index:1;display:flex;align-items:flex-end;padding:0 14px;font-size:34px;font-weight:800;line-height:1;min-height:0}
+.gbar{z-index:1;display:flex;gap:2px;margin:4px 14px 10px;border-radius:8px;overflow:hidden}
+.gbar div{display:flex;align-items:center;padding:0 6px;font-size:11px;font-weight:800;color:#fff;min-width:0}
+.gscroll.ro .gtot{font-size:24px;padding-top:6px}
+.gname .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.gname svg{flex:none}
+.g4 .gname{font-size:14px;gap:2px}
+.g4 .gc{font-size:16px}
+
 </style>
 </head>
 <body>
@@ -566,59 +595,79 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   function gridHTML(g, opts) {
     const ro = !!opts.readonly, canAdd = !!opts.canAdd;
-    const P = g.players, n = P.length, L = C.lines(g.rules);
+    const P = g.players, n = P.length;
     const scores = C.gameScores(g), tot = P.map(p => scores[p].total), sorted = [...tot].sort((a, b) => b - a);
     const any = C.hasEntries(g);
-    const labw = (n + (canAdd ? 1 : 0)) >= 4 ? '126px' : '144px';
-    const rowsDef = [['1', 'up'], ['2', 'up'], ['3', 'up'], ['4', 'up'], ['5', 'up'], ['6', 'up'], ['sub', 'calc'], ['bonus', 'calc'], ['pm', 'pm'],
-      ['brelan'], ['dp'], ...(g.rules.mini ? [['mini']] : []), ['petite'], ['grande'], ['full'], ['carre'], ['yams'], ['total', 'calc'], ['diff', 'calc']];
-    const rh = ro ? '30px' : 'minmax(0,1fr)';
-    const tmplRows = (ro ? '34px ' : '36px ') + rowsDef.map(r => r[0] === 'total' ? (ro ? '36px' : 'minmax(0,1.2fr)') : rh).join(' ');
-    const cols = labw + ' repeat(' + (n + (canAdd ? 1 : 0)) + ',minmax(0,1fr))';
-    const B = C.bonusOf(g.rules);
-    const labels = { sub: 'Total', bonus: 'Bonus', pm: '+ / −', total: 'TOTAL', diff: 'Écart' };
-    const narrow = labw === '126px';
-    let h = '<div class="' + (ro ? 'ro-grid ro' : 'sheet-grid') + (narrow ? ' narrow' : '') + '" style="grid-template-columns:' + cols + ';grid-template-rows:' + tmplRows + '">';
-    h += '<div class="lab" style="border-radius:10px 0 0 0"></div>';
+    const figs = ['brelan', 'dp', ...(g.rules.mini ? ['mini'] : []), 'petite', 'grande', 'full', 'carre', 'yams'];
+    // lignes de la grille (rangée CSS = index + 1)
+    const R = []; const at = {};
+    const push = (key, size) => { at[key] = R.length + 1; R.push(size); };
+    const u = ro ? '30px' : 'minmax(0,1fr)';
+    push('head', ro ? '36px' : '40px'); push('sp1', '6px');
+    ['1', '2', '3', '4', '5', '6'].forEach(k => push(k, u));
+    push('sub', ro ? '26px' : 'minmax(0,.8fr)'); push('bonus', ro ? '26px' : 'minmax(0,.8fr)');
+    push('pm', u); push('sp2', '6px');
+    figs.forEach(k => push(k, u));
+    push('sp3', '8px'); push('tot', ro ? '40px' : 'minmax(0,1.5fr)'); push('bar', '28px');
+    const col0 = 2, colAdd = n + 2;
+    const cols = '88px repeat(' + n + ',minmax(68px,1fr))' + (canAdd ? ' 28px' : '');
+    const minW = 88 + n * 68 + (canAdd ? 28 : 0) + (n + (canAdd ? 1 : 0)) * 6;
+    let h = '<div class="gscroll' + (ro ? ' ro' : '') + '"><div class="g2' + (n >= 4 ? ' g4' : '') + '" style="min-width:' + minW + 'px;grid-template-columns:' + cols + ';grid-template-rows:' + R.join(' ') + '">';
+    const place = (r1, r2, c1, c2) => 'grid-row:' + r1 + '/' + (r2 + 1) + ';grid-column:' + c1 + '/' + (c2 + 1);
+    // cartes de fond
+    h += '<div class="gcard" style="' + place(at.head, at.head, col0, col0 + n - 1) + '"></div>';
     P.forEach((p, i) => {
-      const last = i === n - 1 && !canAdd;
-      const style = 'background:' + player(p).color + (last ? ';border-radius:0 10px 0 0' : '');
-      if (!ro && !opts.locked) h += '<button class="ph" style="' + style + '" data-a="phead" data-p="' + p + '">' + esc(player(p).name) + I.chev + '</button>';
-      else h += '<div class="ph" style="' + style + '">' + esc(player(p).name) + '</div>';
+      h += '<div class="gcard" style="' + place(at['1'], at['6'], col0 + i, col0 + i) + '"></div>';
+      h += '<div class="gcard" style="' + place(at[figs[0]], at[figs[figs.length - 1]], col0 + i, col0 + i) + '"></div>';
     });
-    if (canAdd) h += '<button class="ph add" style="border-radius:0 10px 0 0" data-a="addplayer">' + I.plus.replace('width="20" height="20"', 'width="14" height="14"') + 'Joueur</button>';
-    rowsDef.forEach(([k, kind]) => {
-      const calc = kind === 'calc';
-      const lbl = labels[k] || C.LABEL[k];
-      const fx = k === 'bonus' ? B.val : C.FIX[k];
-      h += '<div class="lab' + (calc ? ' calc' : '') + '"' + (k === 'diff' ? ' style="border-radius:0 0 0 10px"' : '') + '><span>' + lbl + '</span>' + (fx != null ? '<small>' + fx + '</small>' : '') + '</div>';
-      P.forEach((p, i) => {
-        const s = scores[p], e = g.entries[p] || {};
-        if (calc) {
-          let t = '', cl = '';
-          if (k === 'sub') t = s.sub;
-          if (k === 'bonus') { if (s.bonus > 0) { t = '+' + s.bonus; cl = 'c-good'; } else if (s.upFilled > 0) { t = sign(s.sub - s.thr); cl = 'c-muted'; } }
-          if (k === 'total') t = s.total;
-          if (k === 'diff' && any && n > 1) { const d = s.total === sorted[0] ? s.total - sorted[1] : s.total - sorted[0]; t = sign(d) || '0'; cl = d > 0 ? 'c-good' : d < 0 ? 'c-bad' : 'c-muted'; }
-          h += '<div class="calcv' + (k === 'total' ? ' big' : '') + (cl ? ' ' + cl : '') + '">' + t + '</div>';
-          return;
-        }
-        const keys = kind === 'pm' ? ['plus', 'moins'] : [k];
-        const nx = C.nextCell(g, p);
-        h += '<div class="cellwrap" style="grid-template-columns:repeat(' + keys.length + ',minmax(0,1fr))">';
-        keys.forEach(kk => {
-          const c = e[kk], sel = !ro && UI.sel && UI.sel.pid === p && UI.sel.k === kk;
-          const lock = !ro && nx !== null && !c && nx !== kk;
-          let cls = 'cell' + (c && c.x ? ' x' : '') + (!c && (kk === 'dp' || kk === 'full') ? ' dot' : '') + (sel ? ' sel' : '') + (lock ? ' lock' : '') + (!ro && nx === kk ? ' next' : '');
-          const txt = cellText(kk, c);
-          if (ro) h += '<div class="' + cls + '">' + txt + '</div>';
-          else h += '<button class="' + cls + '" style="--acc:' + acc(p) + '" data-a="cell" data-p="' + p + '" data-k="' + kk + '"' + (lock ? ' disabled' : '') + ' aria-label="' + esc(player(p).name) + ', ' + C.LABEL[kk] + '">' + txt + '</button>';
-        });
-        h += '</div>';
-      });
-      if (canAdd) h += '<div></div>';
+    h += '<div class="gcard" style="' + place(at.tot, at.bar, col0, col0 + n - 1) + '"></div>';
+    if (canAdd) h += '<button class="gadd" style="' + place(at.head, at[figs[figs.length - 1]], colAdd, colAdd) + '" data-a="addplayer" aria-label="Ajouter un joueur">' + I.plus + '</button>';
+    // libellés
+    const lab = (key, txt, cls) => { h += '<div class="glab' + (cls ? ' ' + cls : '') + '" style="' + place(at[key], at[key], 1, 1) + '">' + txt + '</div>'; };
+    ['1', '2', '3', '4', '5', '6'].forEach(k => lab(k, k));
+    lab('sub', 'Total'); lab('bonus', 'Bonus'); lab('pm', 'Max / Min');
+    figs.forEach(k => lab(k, C.LABEL[k]));
+    // en-têtes joueurs
+    P.forEach((p, i) => {
+      const st = place(at.head, at.head, col0 + i, col0 + i) + ';color:' + acc(p);
+      if (!ro && !opts.locked) h += '<button class="gname" style="' + st + '" data-a="phead" data-p="' + p + '"><span class="nm">' + esc(player(p).name) + '</span>' + I.chev + '</button>';
+      else h += '<div class="gname" style="' + st + '"><span class="nm">' + esc(player(p).name) + '</span></div>';
     });
-    return h + '</div>';
+    // cellules
+    const cell = (p, i, k, row, pos, pill, half) => {
+      const e = (g.entries[p] || {})[k], sel = !ro && UI.sel && UI.sel.pid === p && UI.sel.k === k;
+      const nx = ro ? null : C.nextCell(g, p), lock = !ro && nx !== null && !e && nx !== k;
+      const rad = pill ? '12px' : pos === 'first' ? '16px 16px 0 0' : pos === 'last' ? '0 0 16px 16px' : pos === 'only' ? '16px' : '0';
+      const cls = 'gc' + (pill ? ' pill' : '') + (pos === 'last' || pos === 'only' || pill ? '' : ' sep') + (e && e.x ? ' x' : '') + (!e && (k === 'dp' || k === 'full') ? ' dot' : '') + (sel ? ' sel' : '') + (lock ? ' lock' : '') + (!ro && nx === k ? ' next' : '');
+      let st = place(row, row, col0 + i, col0 + i) + ';border-radius:' + rad + ';--acc:' + acc(p);
+      if (half) st += ';justify-self:' + (half === 1 ? 'start' : 'end') + ';width:calc(50% - 3px)';
+      const txt = cellText(k, e).replace(' · ', ' • ');
+      if (ro) h += '<div class="' + cls + '" style="' + st + '">' + txt + '</div>';
+      else h += '<button class="' + cls + '" style="' + st + '" data-a="cell" data-p="' + p + '" data-k="' + k + '"' + (lock ? ' disabled' : '') + ' aria-label="' + esc(player(p).name) + ', ' + C.LABEL[k] + '">' + txt + '</button>';
+    };
+    P.forEach((p, i) => {
+      const s = scores[p];
+      ['1', '2', '3', '4', '5', '6'].forEach((k, j) => cell(p, i, k, at[k], j === 0 ? 'first' : j === 5 ? 'last' : 'mid'));
+      h += '<div class="gv" style="' + place(at.sub, at.sub, col0 + i, col0 + i) + '">' + s.sub + '</div>';
+      let bt = '', bc = '';
+      if (s.bonus > 0) { bt = '+' + s.bonus; bc = 'c-good'; } else if (s.upFilled > 0) { bt = sign(s.sub - s.thr); bc = 'c-muted'; }
+      h += '<div class="gv ' + bc + '" style="' + place(at.bonus, at.bonus, col0 + i, col0 + i) + '">' + bt + '</div>';
+      cell(p, i, 'plus', at.pm, null, true, 1); cell(p, i, 'moins', at.pm, null, true, 2);
+      figs.forEach((k, j) => cell(p, i, k, at[k], j === 0 ? 'first' : j === figs.length - 1 ? 'last' : 'mid'));
+      // total
+      const align = n === 2 ? (i === 0 ? 'start' : 'end') : 'center';
+      h += '<div class="gtot" style="' + place(at.tot, at.tot, col0 + i, col0 + i) + ';justify-content:' + (align === 'start' ? 'flex-start' : align === 'end' ? 'flex-end' : 'center') + '">' + s.total + '</div>';
+    });
+    // barre des écarts
+    const sumT = tot.reduce((a, b) => a + Math.max(b, 0), 0);
+    h += '<div class="gbar" style="' + place(at.bar, at.bar, col0, col0 + n - 1) + '">';
+    P.forEach((p, i) => {
+      const t = tot[i], d = !any || n < 2 ? null : (t === sorted[0] ? t - sorted[1] : t - sorted[0]);
+      const ta = i === 0 ? 'flex-start' : i === n - 1 ? 'flex-end' : 'center';
+      h += '<div style="flex:' + (sumT > 0 ? Math.max(t, 0) + 1 : 1) + ';background:' + player(p).color + ';justify-content:' + ta + '">' + (d === null ? '' : (sign(d) || '0')) + '</div>';
+    });
+    h += '</div>';
+    return h + '</div></div>';
   }
 
   /* ---------- écran de partie ---------- */
@@ -626,7 +675,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     ensureCurrent();
     const g = cur(), any = C.hasEntries(g), s = seriesOf(g);
     const locked = any || !!(g.series && g.series.manche > 1);
-    const canAdd = !locked && g.players.length < 4;
+    const canAdd = !locked && g.players.length < 6;
     let t1 = 'Partie ' + g.n, t2 = rulesText(g.rules);
     if (s) {
       const info = C.seriesInfo(S, s), m = g.series.manche;
@@ -986,6 +1035,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       h += '<button class="bk" style="border:1.5px dashed var(--axis)" data-a="importpick">' + I.down + '<span class="tx"><b>Restaurer une sauvegarde (.json)</b><span style="color:var(--muted)">Choisir le fichier dans Fichiers ou iCloud Drive.</span></span></button>';
     }
     if (localStorage.getItem(KEY_BAK)) h += '<button class="pill" style="align-self:flex-start" data-a="undoimport">Annuler le dernier import</button>';
+    h += '<span class="sub" style="opacity:.6">Affichage : ' + (UI.diag ? UI.diag() : '') + '</span>';
     return h + '</div>';
   }
 
@@ -1121,7 +1171,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     const g = cur(), rep = UI.sheet.replace;
     if (!g.players.includes(p.id)) {
       if (rep) { const i = g.players.indexOf(rep); g.players[i] = p.id; delete g.entries[rep]; }
-      else if (g.players.length < 4) g.players.push(p.id);
+      else if (g.players.length < 6) g.players.push(p.id);
       g.entries[p.id] = {};
     }
     S.lastPlayers = [...g.players]; UI.sheet = null; save(); render();
@@ -1151,6 +1201,20 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
   $app.addEventListener('pointerdown', rollMove);
   $app.addEventListener('pointermove', rollMove);
+
+  // iOS (web app installée) : après la fermeture du clavier, la hauteur d'écran peut rester réduite
+  // et laisser une bande noire en bas. On force WebKit à recalculer la hauteur.
+  let maxVH = innerHeight;
+  addEventListener('resize', () => { maxVH = Math.max(maxVH, innerHeight); });
+  function healViewport() {
+    if (maxVH - innerHeight <= 4) return;
+    const page = document.getElementById('page'), st = page ? page.scrollTop : 0;
+    $app.style.display = 'none'; void $app.offsetHeight; $app.style.display = '';
+    const p2 = document.getElementById('page'); if (p2) p2.scrollTop = st;
+  }
+  document.addEventListener('focusout', e => { if (e.target && e.target.tagName === 'INPUT') { setTimeout(healViewport, 150); setTimeout(healViewport, 600); } });
+  addEventListener('pageshow', () => setTimeout(healViewport, 100));
+  UI.diag = () => innerHeight + ' / ' + screen.height + ' pt (max ' + maxVH + ')' + ((navigator.standalone || matchMedia('(display-mode: standalone)').matches) ? ' · app' : ' · navigateur');
 
   // écran toujours allumé pendant une partie
   let lock = null;
