@@ -166,6 +166,9 @@ svg{display:block}
 .sw.on{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--text)}
 .sw i{position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:4px;background:#fff;opacity:.85}
 .avatar{width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;flex:none}
+.prc{display:flex;flex-direction:column;align-items:flex-end;gap:1px;width:100%}
+.prc b{font-size:17px}
+.prc small{font-size:11px;color:var(--muted);font-weight:500}
 
 </style>
 </head>
@@ -215,6 +218,14 @@ const Core = (() => {
     return 0;
   }
 
+  /** Max (plus) / Min (moins) : barrer l'un vaut « Max = Min », donc 0 pour les deux. */
+  const pmBarred = e => !!((e.plus && e.plus.x) || (e.moins && e.moins.x));
+  const pmEqual = e => !!(e.plus && e.moins && !e.plus.x && !e.moins.x && e.plus.v[0] === e.moins.v[0]);
+  function linePts(k, e, r) {
+    if (k === 'plus' || k === 'moins') return pmBarred(e) ? 0 : pts(k, e[k], r);
+    return pts(k, e[k], r);
+  }
+
   /** Scores d'un joueur dans une partie. */
   function playerScore(game, pid) {
     const r = game.rules, e = game.entries[pid] || {}, B = bonusOf(r), L = lines(r);
@@ -222,7 +233,7 @@ const Core = (() => {
     for (let f = 1; f <= 6; f++) { const c = e[String(f)]; sub += pts(String(f), c, r); if (c) upFilled++; }
     const bonus = sub >= B.thr ? B.val : 0;
     let total = sub + bonus;
-    L.slice(6).forEach(k => { total += pts(k, e[k], r); });
+    L.slice(6).forEach(k => { total += linePts(k, e, r); });
     const filled = L.filter(k => e[k]).length;
     return { sub, bonus, total, filled, need: L.length, upFilled, thr: B.thr, bval: B.val };
   }
@@ -314,7 +325,7 @@ const Core = (() => {
     // contribution par case
     const L = lines(DEFAULT_RULES);
     const R = DEFAULT_RULES;
-    out.contrib = L.map(k => ({ k, d: n ? mean(rows.map(r => pts(k, r.ea[k], R))) - mean(rows.map(r => pts(k, r.eb[k], R))) : 0 }));
+    out.contrib = L.map(k => ({ k, d: n ? mean(rows.map(r => linePts(k, r.ea, R))) - mean(rows.map(r => linePts(k, r.eb, R))) : 0 }));
     out.contrib.push({ k: 'bonus', d: n ? mean(rows.map(r => r.a.bonus)) - mean(rows.map(r => r.b.bonus)) : 0 });
     out.avgDiff = mean(SA) - mean(SB);
     // tableau des cases
@@ -329,7 +340,7 @@ const Core = (() => {
     L.forEach(k => {
       const f = side => {
         const es = rows.map(r => r[side][k]);
-        const ok = es.filter(e => e && !e.x);
+        const ok = (k === 'plus' || k === 'moins') ? rows.filter(r => !pmEqual(r[side])).map(r => r[side][k]).filter(e => e && !e.x) : es.filter(e => e && !e.x);
         return { avg: ok.length ? mean(ok.map(e => faceVal(k, e))) : null, barre: n ? 100 * (n - ok.length) / n : 0 };
       };
       out.cases[k] = { A: f('ea'), B: f('eb') };
@@ -350,6 +361,31 @@ const Core = (() => {
     out.avgMarg = mean(m.map(x => x.d));
     out.close = m.filter(x => x.d > 0 && x.d <= 5).length;
     out.crush = m.filter(x => x.lo > 0 && x.hi > 1.5 * x.lo).length;
+    // records par joueur
+    const yamsCount = e => {
+      let c = 0;
+      for (let f = 1; f <= 6; f++) { const x = e[String(f)]; if (x && !x.x && x.v[0] === 5 * f) c++; }
+      if (!pmEqual(e)) ['plus', 'moins'].forEach(k => { const x = e[k]; if (x && !x.x && (x.v[0] === 30 || x.v[0] === 5)) c++; });
+      if (e.yams && !e.yams.x) c++;
+      return c;
+    };
+    const rec = (side, f, best) => {
+      const vals = rows.map(r => ({ v: f(r), n: r.g.n })).filter(x => x.v != null);
+      if (!vals.length) return null;
+      const v = best === 'max' ? Math.max(...vals.map(x => x.v)) : Math.min(...vals.map(x => x.v));
+      const games = vals.filter(x => x.v === v).map(x => x.n).sort((a, b) => b - a);
+      return { v, games };
+    };
+    const val = (e, k) => (e[k] && !e[k].x) ? e[k].v[0] : null;
+    out.precs = {};
+    [['A', 'ea', 'a'], ['B', 'eb', 'b']].forEach(([P, e, s]) => {
+      out.precs[P] = {
+        yams: rec(P, r => yamsCount(r[e]), 'max'),
+        subMax: rec(P, r => r[s].sub, 'max'), subMin: rec(P, r => r[s].sub, 'min'),
+        plusMax: rec(P, r => val(r[e], 'plus'), 'max'), plusMin: rec(P, r => pmEqual(r[e]) ? null : val(r[e], 'plus'), 'min'),
+        moinsMin: rec(P, r => val(r[e], 'moins'), 'min'), moinsMax: rec(P, r => pmEqual(r[e]) ? null : val(r[e], 'moins'), 'max')
+      };
+    });
     // tournois (3 manches)
     const ser = (state.series || []).map(s => seriesInfo(state, s)).filter(x => x.done && x.s.players && x.s.players.includes(A) && x.s.players.includes(B));
     out.tour = { n: ser.length, A: ser.filter(x => x.winner === A).length, B: ser.filter(x => x.winner === B).length,
@@ -394,7 +430,7 @@ const Core = (() => {
     return out.map(r => r.map(x => { const t = String(x); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(',')).join('\n');
   }
 
-  return { DEFAULT_RULES, FIX, LABEL, SUITE_LEN, PALETTE, isStd, bonusOf, lines, pts, playerScore, gameScores,
+  return { DEFAULT_RULES, FIX, LABEL, SUITE_LEN, PALETTE, isStd, bonusOf, lines, pts, linePts, pmEqual, playerScore, gameScores,
     isComplete, hasEntries, winner, nextCell, options, statGames, computeStats, seriesInfo, validateBackup, toCSV };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
@@ -644,7 +680,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       }).join('') + '</div>';
     }
     return '<div class="panel" role="dialog"><div class="ph-row"><div class="ptitle"><span class="who" style="color:' + acc(pid) + '">' + esc(player(pid).name) + '</span><span class="what">' + C.LABEL[k] + '</span><span class="how">' + hint + '</span></div><button class="pill" data-a="close">Fermer</button></div>' +
-      body + '<div class="acts"><button class="btn-barrer" data-a="barrer">Barrer (0)</button>' + (e ? '<button class="btn-sec" data-a="effacer">Effacer la case</button>' : '') + '</div></div>';
+      body + '<div class="acts"><button class="btn-barrer" data-a="barrer">' + (k === 'plus' || k === 'moins' ? 'Barrer (Max = Min)' : 'Barrer (0)') + '</button>' + (e ? '<button class="btn-sec" data-a="effacer">Effacer la case</button>' : '') + '</div></div>';
   }
 
   function playerPop(g) {
@@ -881,6 +917,19 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div class="tile"><span class="l">Écart moyen</span><span class="v">' + fr(st.avgMarg, 0) + ' pts</span><span class="s">entre le 1er et le 2e</span></div>' +
       '<div class="tile"><span class="l">Parties serrées</span><span class="v">' + st.close + '</span><span class="s">gagnées de 5 pts ou moins</span></div>' +
       '<div class="tile"><span class="l">Écrasantes 💥</span><span class="v">' + st.crush + '</span><span class="s">1er à plus de 150 % du 2e</span></div></div>';
+    // records par joueur
+    const pr = st.precs, rowsR = [
+      ['Plus de Yams dans une partie', 'yams', 1], ['Meilleur total 1 à 6', 'subMax', 1], ['Pire total 1 à 6', 'subMin', 1],
+      ['Meilleur Max (Plus)', 'plusMax', 1], ['Pire Max (Plus)', 'plusMin', 1], ['Meilleur Min (Moins)', 'moinsMin', -1], ['Pire Min (Moins)', 'moinsMax', -1]];
+    const cellR = (r, bold) => !r ? '<span class="n">—</span>' : '<button class="prc" data-a="gotogame" data-n="' + r.games[0] + '"><b class="' + (bold ? 'b' : 'n') + '">' + r.v + '</b><small>' + (r.games.length > 1 ? r.games.length + ' parties' : 'n° ' + r.games[0]) + '</small></button>';
+    h += '<section class="card tbl" style="padding:6px 16px 10px;gap:0"><div class="r h" style="grid-template-columns:1fr 84px 84px;height:44px"><span style="color:var(--text);font-size:15px;font-weight:700">Records par joueur</span><span style="display:flex;align-items:center;justify-content:flex-end;gap:6px">' + dot(cA()) + nameA() + '</span><span style="display:flex;align-items:center;justify-content:flex-end;gap:6px">' + dot(cB()) + nameB() + '</span></div>';
+    rowsR.forEach(([lab, k, dir], i) => {
+      const a = pr.A[k], b = pr.B[k];
+      const ba = a && b && (a.v - b.v) * dir > 0, bb = a && b && (b.v - a.v) * dir > 0;
+      const better = [ba, bb];
+      h += '<div class="r" style="grid-template-columns:1fr 84px 84px;height:46px' + (i === rowsR.length - 1 ? ';border-bottom:0' : '') + '"><span>' + lab + '</span>' + cellR(a, better[0]) + cellR(b, better[1]) + '</div>';
+    });
+    h += '<span class="sub" style="padding-top:8px">Yams : la case Yams, plus chaque ligne de 1 à 6, Max ou Min faite avec 5 dés identiques (5 aux 1, 25 aux 5, 30 au Max…). Touche un record pour ouvrir la partie (la plus récente en cas d\u2019égalité).</span></section>';
     h += '<section class="card" style="gap:4px"><h3 style="padding-bottom:6px">Pires scores</h3>' + st.low.map((r, i) => rec(r, i)).join('') + '</section>';
     return h;
   }
@@ -1027,6 +1076,7 @@ if (typeof module !== 'undefined') module.exports = Core;
         idx = Math.max(0, Math.min(N - 1, idx + (+t.dataset.d)));
         UI.partN = list[idx].n; UI.partTxt = null; UI.keepScroll = true; render(); break;
       }
+      case 'gotogame': UI.tab = 'parties'; UI.partN = +t.dataset.n; UI.partTxt = null; render(); { const p = document.getElementById('page'); if (p) p.scrollTop = 0; } break;
       case 'resume': S.current = t.dataset.id; UI.view = 'game'; save(); render(); break;
       case 'backup': UI.sheet = { type: 'backup' }; UI.importPending = null; UI.keepScroll = true; render(); break;
       case 'exportjson': shareFile('yams-sauvegarde-' + stamp() + '.json', JSON.stringify(S), 'application/json').then(ok => { if (ok) { S.lastExport = new Date().toISOString(); save(); UI.keepScroll = true; render(); } }); break;
