@@ -169,6 +169,9 @@ svg{display:block}
 .prc{display:flex;flex-direction:column;align-items:flex-end;gap:1px;width:100%}
 .prc b{font-size:17px}
 .prc small{font-size:11px;color:var(--muted);font-weight:500}
+button.rec{width:100%;text-align:left}
+button.tile{text-align:left;width:100%;color:var(--text)}
+.tilebtn{display:flex;flex-direction:column;gap:2px;text-align:left;color:var(--text)}
 
 </style>
 </head>
@@ -287,9 +290,12 @@ const Core = (() => {
     const cnt = x => W.filter(w => w === x).length;
     const out = { n, wins: { A: cnt('A'), B: cnt('B'), tie: cnt('=') } };
     // séries de victoires
-    let cur = null, len = 0; const best = { A: 0, B: 0 };
-    W.forEach(w => { len = (w === cur) ? len + 1 : 1; cur = w; if (w !== '=') best[w] = Math.max(best[w], len); });
-    out.streak = { cur: n ? cur : null, len: n ? len : 0, best };
+    let cur = null, len = 0, start = 0; const best = { A: 0, B: 0 }, bestRange = { A: null, B: null };
+    W.forEach((w, i) => {
+      if (w === cur) len++; else { cur = w; len = 1; start = i; }
+      if (w !== '=' && len > best[w]) { best[w] = len; bestRange[w] = { from: rows[start].g.n, to: rows[i].g.n }; }
+    });
+    out.streak = { cur: n ? cur : null, len: n ? len : 0, best, bestRange };
     out.form = W.slice(-20);
     // tranches de 100
     out.blocks = [];
@@ -783,7 +789,10 @@ if (typeof module !== 'undefined') module.exports = Core;
       '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted2)"><span>Vengeances 💥 ' + t.veng + '</span><span>Belles 🐶 ' + t.belles + '</span></div></section>';
     const curName = st.streak.cur === 'A' ? nameA() : st.streak.cur === 'B' ? nameB() : 'Égalité';
     h += '<div class="tiles"><div class="tile"><span class="l">Série en cours</span><span class="v">' + curName + ' × ' + st.streak.len + '</span><span class="s">' + (st.streak.cur === '=' ? 'égalités d’affilée' : 'victoires d’affilée') + '</span></div>' +
-      '<div class="tile"><span class="l">Plus longue série</span><span class="v">' + st.streak.best.A + ' · ' + st.streak.best.B + '</span><span class="s">' + nameA() + ' · ' + nameB() + '</span></div></div>';
+      '<div class="tile"><span class="l">Plus longues séries</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' +
+      [['A', nameA()], ['B', nameB()]].map(([k, nm]) => { const r = st.streak.bestRange[k];
+        return r ? '<button class="tilebtn" data-a="gotogame" data-n="' + r.from + '"><span class="v">' + st.streak.best[k] + '</span><span class="s">' + nm + '<br>n° ' + r.from + '→' + r.to + '</span></button>' : '<span class="v">0</span>'; }).join('') +
+      '</div></div></div>';
     h += '<section class="card"><h3>' + st.form.length + ' dernières parties</h3><div class="form">' + [...st.form].reverse().map(x => '<span style="background:' + (x === 'A' ? player(A()).color : x === 'B' ? player(B()).color : 'var(--axis)') + '">' + (x === 'A' ? nameA()[0] : x === 'B' ? nameB()[0] : '=') + '</span>').join('') +
       '</div></section>';
     // tranches de 100
@@ -888,8 +897,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     h += '<div class="r" style="' + grid + '"><span>Bonus (taux)</span><span class="' + rateBold[0] + '">' + fr(bo.A.rate, 0) + ' %</span><span class="' + rateBold[1] + '">' + fr(bo.B.rate, 0) + ' %</span><span class="n">—</span><span class="n">—</span></div>';
     h += line('Bonus raté : manque', bo.A.miss, bo.B.miss, null, null, 1, -1, 0.3);
     h += '<div class="grp">Plus / Moins · somme des dés</div>' + L('plus', 1, 1, 0.3) + L('moins', 1, -1, 0.3);
-    h += '<div class="grp">Figures · face moyenne</div>' + ['brelan', 'dp', 'full', 'carre', 'yams'].map(k => L(k, 2, 1, 0.1)).join('');
-    h += '<div class="grp">Suites · plus petit dé</div>' + ['mini', 'petite', 'grande'].map(k => L(k, 2, 1, 0.1)).join('');
+    h += '<div class="grp">Figures · face moyenne (suites : plus petit dé)</div>' + ['brelan', 'dp', 'mini', 'petite', 'grande', 'full', 'carre', 'yams'].map(k => L(k, 2, 1, 0.1)).join('');
     h += '<span class="sub" style="padding-top:8px">Moyennes calculées sur les cases remplies (hors cases barrées). En gras : le meilleur des deux quand l’écart est net.</span></section>';
     // yams
     const yA = st.yams.A.reduce((s, x) => s + x, 0), yB = st.yams.B.reduce((s, x) => s + x, 0), mxy = Math.max(...st.yams.A, ...st.yams.B, 1), K = 88 / mxy;
@@ -909,11 +917,11 @@ if (typeof module !== 'undefined') module.exports = Core;
   }
 
   function recordsTab(st) {
-    const rec = (r, i) => '<div class="rec"' + (i == null ? ' style="grid-template-columns:1fr auto"' : '') + '>' + (i != null ? '<span class="rk">' + (i + 1) + '</span>' : '') +
-      '<span class="nm">' + dot(r.p === A() ? cA() : cB()) + esc(player(r.p).name) + '<small>partie n° ' + r.n + '</small></span><span class="sc">' + r.s + '</span></div>';
+    const rec = (r, i) => '<button class="rec" data-a="gotogame" data-n="' + r.n + '">' + '<span class="rk">' + (i + 1) + '</span>' +
+      '<span class="nm">' + dot(r.p === A() ? cA() : cB()) + esc(player(r.p).name) + '<small>partie n° ' + r.n + '</small></span><span class="sc">' + r.s + '</span></button>';
     let h = '<section class="card" style="gap:4px"><h3 style="padding-bottom:6px">Meilleurs scores</h3>' + st.top.map((r, i) => rec(r, i)).join('') + '</section>';
     const m = st.maxMarg;
-    h += '<div class="tiles"><div class="tile"><span class="l">Plus gros écart</span><span class="v">' + (m ? m.d + ' pts' : '—') + '</span><span class="s">' + (m ? esc(player(m.w).name) + ' ' + m.hi + ' – ' + m.lo + ' · n° ' + m.n : '') + '</span></div>' +
+    h += '<div class="tiles">' + (m ? '<button class="tile" data-a="gotogame" data-n="' + m.n + '">' : '<div class="tile">') + '<span class="l">Plus gros écart</span><span class="v">' + (m ? m.d + ' pts' : '—') + '</span><span class="s">' + (m ? esc(player(m.w).name) + ' ' + m.hi + ' – ' + m.lo + ' · n° ' + m.n : '') + '</span>' + (m ? '</button>' : '</div>') +
       '<div class="tile"><span class="l">Écart moyen</span><span class="v">' + fr(st.avgMarg, 0) + ' pts</span><span class="s">entre le 1er et le 2e</span></div>' +
       '<div class="tile"><span class="l">Parties serrées</span><span class="v">' + st.close + '</span><span class="s">gagnées de 5 pts ou moins</span></div>' +
       '<div class="tile"><span class="l">Écrasantes 💥</span><span class="v">' + st.crush + '</span><span class="s">1er à plus de 150 % du 2e</span></div></div>';
